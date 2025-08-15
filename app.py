@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_file, g
 from flask_mail import Mail, Message
-import pymysql
+import psycopg2
+import psycopg2.extras 
 import os
 import qrcode
 import io
@@ -139,18 +140,16 @@ def get_db_config():
     database_url = os.environ.get('DATABASE_URL')
     if database_url:
         # Parsear URL: mysql://user:password@host:port/database
+        pattern = r"^postgresql://([^:]+):([^@]+)@([^:/\?]+)(?::(\d+))?/([^?]+)(?:\?(.*))?$"
         import re
-        match = re.match(r'mysql://([^:]+):([^@]+)@([^:]+):(\d+)/(.+)', database_url)
+        match = re.match(pattern, database_url)
         if match:
-            user, password, host, port, database = match.groups()
+            user, password, host, port, database, params = match.groups()
             return {
                 'host': host,
                 'user': user,
                 'password': password,
                 'database': database,
-                'port': int(port),
-                'charset': 'utf8mb4',
-                'cursorclass': pymysql.cursors.DictCursor
             }
 
     # Si no, usar variables separadas (local)
@@ -159,19 +158,17 @@ def get_db_config():
         'user': os.environ.get('DB_USER', 'root'),
         'password': os.environ.get('DB_PASSWORD', ''),
         'database': os.environ.get('DB_NAME', 'VerdeQR'),
-        'charset': 'utf8mb4',
-        'cursorclass': pymysql.cursors.DictCursor
     }
 
 DB_CONFIG = get_db_config()
 
 # Función para obtener la conexión a la base de datos
 def get_db_connection():
-    return pymysql.connect(**DB_CONFIG)
+    return psycopg2.connect(**DB_CONFIG)
 
 def get_db():
     if 'db' not in g:
-        g.db = pymysql.connect(**DB_CONFIG)
+        g.db = psycopg2.connect(**DB_CONFIG)
     return g.db
 
 @app.teardown_appcontext
@@ -215,7 +212,7 @@ def gestion_usuarios():
 
             # Insertar nuevo usuario
             cursor.execute("""
-                INSERT INTO Usuario (Nombre, Correo, Telefono, Contraseña, Estado)
+                INSERT INTO Usuario (Nombre, Correo, Telefono, Contrasena, Estado)
                 VALUES (%s, %s, %s, %s, 1)
             """, (nombres, correo, telefono, contrasena))
             get_db().commit()
@@ -715,10 +712,24 @@ def registro():
 
             # Insertar el nuevo usuario en la base de datos con avatar predeterminado
             cursor.execute('''
-                INSERT INTO Usuario (Nombre, Correo, Telefono, Contraseña, Estado, Imagen)
+                INSERT INTO Usuario (Nombre, Correo, Telefono, Contrasena, Estado, Imagen)
                 VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING IDUsuario
             ''', (nombres + ' ' + apellidos, correo, telefono, contrasena, 1, avatar_predeterminado))  # Estado 1 = Activo
+
+            id_usuario = cursor.fetchone()[0]
+
+            cursor.execute("SELECT IDRol FROM Rol WHERE NombreRol = 'Visitante'")
+
+            id_rol_visitante = cursor.fetchone()[0]
+
+            cursor.execute('''
+                INSERT INTO UsuarioRol (IDUsuario, Rol)
+                VALUES (%s, %s)
+            ''', (id_usuario, id_rol_visitante))
+            
             connection.commit()
+
             flash('Registro exitoso. Ahora puedes iniciar sesión.', 'success')
             return jsonify({
                 'success': True,
@@ -750,29 +761,30 @@ def iniciar_sesion():
                 'message': 'Por favor ingrese correo y contraseña'
             })
 
-        cursor = get_db().cursor()
+        cursor = get_db().cursor(cursor_factory=psycopg2.extras.DictCursor)
         try:
             # Verificar credenciales y obtener roles
             cursor.execute("""
-                SELECT u.*, GROUP_CONCAT(r.NombreRol) as roles
-                FROM Usuario u
-                LEFT JOIN UsuarioRol ur ON u.IDUsuario = ur.Usuario
-                LEFT JOIN Rol r ON ur.Rol = r.IDRol
-                WHERE u.Correo = %s AND u.Contraseña = %s AND u.Estado = 1
-                GROUP BY u.IDUsuario
-            """, (correo, contrasena))
+                SELECT u.idusuario, u.nombre, u.correo, u.telefono, u.contrasena, u.imagen,
+                       STRING_AGG(r.nombrerol, ',') AS roles
+                FROM usuario u
+                LEFT JOIN usuariorol ur ON u.idusuario = ur.idusuario
+                LEFT JOIN rol r ON ur.rol = r.idrol
+                WHERE u.correo = %s AND u.contrasena = %s AND u.estado = 1
+                GROUP BY u.idusuario, u.nombre, u.correo, u.telefono, u.contrasena, u.imagen
+            """, (correo,contrasena))
             usuario = cursor.fetchone()
-
+        
             if usuario:
                 # Crear sesión con los roles como lista
                 # Dividir el nombre completo en nombres y apellidos para mantener compatibilidad
-                nombre_completo = usuario['Nombre'] if usuario['Nombre'] else ''
+                nombre_completo = usuario['nombre'] if usuario['nombre'] else ''
                 partes_nombre = nombre_completo.split(' ', 1)
                 nombres = partes_nombre[0] if len(partes_nombre) > 0 else ''
                 apellidos = partes_nombre[1] if len(partes_nombre) > 1 else ''
 
                 # Si el usuario no tiene imagen, asignar un avatar predeterminado
-                imagen_usuario = usuario['Imagen']
+                imagen_usuario = usuario['imagen']
                 if not imagen_usuario:
                     # Determinar el avatar predeterminado basado en el nombre
                     imagen_usuario = obtener_avatar_predeterminado(nombres)
@@ -786,12 +798,12 @@ def iniciar_sesion():
                         print(f"Error al actualizar avatar predeterminado: {str(e)}")
 
                 session['usuario'] = {
-                    'IDUsuario': usuario['IDUsuario'],
+                    'IDUsuario': usuario['idusuario'],
                     'Nombre': nombre_completo,
                     'Nombres': nombres,
                     'Apellidos': apellidos,
-                    'Correo': usuario['Correo'],
-                    'Telefono': usuario['Telefono'],
+                    'Correo': usuario['correo'],
+                    'Telefono': usuario['telefono'],
                     'Imagen': imagen_usuario,
                     'roles': usuario['roles'].split(',') if usuario['roles'] else []
                 }
@@ -968,7 +980,7 @@ def restablecer_contrasena():
             # Actualizar la contraseña del usuario
             cursor.execute('''
                 UPDATE Usuario
-                SET Contraseña = %s
+                SET Contrasena = %s
                 WHERE IDUsuario = %s
             ''', (contrasena, token_info['Usuario']))
 
@@ -1086,6 +1098,7 @@ def arbol():
     ''')
     arboles = cursor.fetchall()
 
+    print(especies)
 
     cursor.close()
     connection.close()
@@ -3895,17 +3908,17 @@ def cambiar_contrasena():
 
         connection = get_db_connection()
         cursor = connection.cursor()
-        cursor.execute('SELECT Contraseña FROM Usuario WHERE IDUsuario = %s', (session['usuario']['IDUsuario'],))
+        cursor.execute('SELECT Contrasena FROM Usuario WHERE IDUsuario = %s', (session['usuario']['IDUsuario'],))
         usuario = cursor.fetchone()
 
-        if usuario['Contraseña'] != contrasena_actual:
+        if usuario['Contrasena'] != contrasena_actual:
             flash('La contraseña actual es incorrecta', 'error')
             cursor.close()
             connection.close()
             return redirect(url_for('perfil'))
 
         cursor.execute('''
-            UPDATE Usuario SET Contraseña = %s
+            UPDATE Usuario SET Contrasena = %s
             WHERE IDUsuario = %s
         ''', (nueva_contrasena, session['usuario']['IDUsuario']))
         connection.commit()
@@ -4049,10 +4062,10 @@ def eliminar_cuenta():
 
         connection = get_db_connection()
         cursor = connection.cursor()
-        cursor.execute('SELECT Contraseña FROM Usuario WHERE IDUsuario = %s', (session['usuario']['IDUsuario'],))
+        cursor.execute('SELECT Contrasena FROM Usuario WHERE IDUsuario = %s', (session['usuario']['IDUsuario'],))
         usuario = cursor.fetchone()
 
-        if usuario['Contraseña'] != contrasena:
+        if usuario['Contrasena'] != contrasena:
             flash('Contraseña incorrecta', 'error')
             cursor.close()
             connection.close()
