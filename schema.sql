@@ -291,29 +291,21 @@ CREATE TABLE CodigoQR (
     FOREIGN KEY (Estado) REFERENCES Estado(IDEstado)
 );
 -- Tabla: sugerencias
-CREATE TABLE IF NOT EXISTS sugerencias (
-  IDSugerencia SERIAL NOT NULL,
+CREATE TABLE tokens_recuperacion (
+  IDToken SERIAL PRIMARY KEY,
+  Usuario INTEGER NOT NULL,
+  Token varchar(100) NOT NULL,
+  FechaExpiracion TIMESTAMP NOT NULL,
+  Estado INTEGER NOT NULL DEFAULT 1,
+  FOREIGN KEY (Usuario) REFERENCES usuario (idusuario),
+  FOREIGN KEY (Estado) REFERENCES estado (idestado),
+  UNIQUE (Token));
+
+CREATE TABLE sugerencias (
+  IDSugerencia SERIAL PRIMARY KEY,
   Nombre varchar(100) NOT NULL,
   Email varchar(100) NOT NULL,
   Sugerencia text NOT NULL,
   Fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   Estado INTEGER NOT NULL DEFAULT 1,
-  PRIMARY KEY (IDSugerencia),
-  KEY Estado (Estado),
-  CONSTRAINT sugerencias_ibfk_1 FOREIGN KEY (Estado) REFERENCES Estado (IDEstado)
-);
-
--- Tabla: tokens_recuperacion
-CREATE TABLE IF NOT EXISTS tokens_recuperacion (
-  IDToken INTEGER NOT NULL AUTO_INCREMENT,
-  Usuario INTEGER NOT NULL,
-  Token varchar(100) NOT NULL,
-  FechaExpiracion datetime NOT NULL,
-  Estado INTEGER NOT NULL DEFAULT 1,
-  PRIMARY KEY (IDToken),
-  KEY Usuario (Usuario),
-  KEY Estado (Estado),
-  CONSTRAINT tokens_recuperacion_ibfk_1 FOREIGN KEY (Usuario) REFERENCES Usuario (IDUsuario),
-  CONSTRAINT tokens_recuperacion_ibfk_2 FOREIGN KEY (Estado) REFERENCES Estado (IDEstado),
-  UNIQUE (Token)
-);
+  CONSTRAINT sugerencias_ibfk_1 FOREIGN KEY (Estado) REFERENCES Estado (IDEstado));

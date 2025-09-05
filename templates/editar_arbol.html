@@ -50,31 +50,31 @@
     <main class="container">
         <div class="contenedor-seccion">
             <h2>Editar Árbol</h2>
-            <form method="POST" action="{{ url_for('editar_arbol', id=arbol.IDArbol) }}" class="formulario-gestion" enctype="multipart/form-data">
+            <form method="POST" action="{{ url_for('editar_arbol', id=arbol['idarbol']) }}" class="formulario-gestion" enctype="multipart/form-data">
                 <div class="form-group">
                     <label for="especie">Especie:</label>
                     <select id="especie" name="especie" class="form-control" required>
                         {% for esp in especies %}
-                        <option value="{{ esp.IDEspecie }}" {% if esp.IDEspecie == arbol.Especie %}selected{% endif %}>
-                            {{ esp.NombreCientifico }} ({{ esp.NombreVulgar }})
+                        <option value="{{ esp['idespecie'] }}" {% if esp['idespecie'] == arbol['especie'] %}selected{% endif %}>
+                            {{ esp['nombrecientifico'] }} ({{ esp['nombrevulgar'] }})
                         </option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="form-group">
                     <label for="caracteristicas">Características:</label>
-                    <textarea id="caracteristicas" name="caracteristicas" class="form-control">{{ arbol.Caracteristicas }}</textarea>
+                    <textarea id="caracteristicas" name="caracteristicas" class="form-control">{{ arbol['caracteristicas'] }}</textarea>
                 </div>
                 <div class="form-group">
                     <label for="servicios_ecosistemicos">Servicios Ecosistémicos:</label>
-                    <textarea id="servicios_ecosistemicos" name="servicios_ecosistemicos" class="form-control">{{ arbol.ServiciosEcosistemicos }}</textarea>
+                    <textarea id="servicios_ecosistemicos" name="servicios_ecosistemicos" class="form-control">{{ arbol['serviciosecosistemicos'] }}</textarea>
                 </div>
                 <div class="form-group">
                     <label for="tipo_bosque">Tipo de Bosque:</label>
                     <select id="tipo_bosque" name="tipo_bosque" class="form-control" required>
                         {% for bosque in tipos_bosque %}
-                        <option value="{{ bosque.IDTipoBosque }}" {% if bosque.IDTipoBosque == arbol.TipoBosque %}selected{% endif %}>
-                            {{ bosque.Nombre }}
+                        <option value="{{ bosque['idtipobosque'] }}" {% if bosque['idtipobosque'] == arbol['tipobosque'] %}selected{% endif %}>
+                            {{ bosque['nombre'] }}
                         </option>
                         {% endfor %}
                     </select>
@@ -83,8 +83,8 @@
                     <label for="centro">Centro:</label>
                     <select id="centro" name="centro" class="form-control" required>
                         {% for centro in centros %}
-                        <option value="{{ centro.IDCentro }}" {% if centro.IDCentro == arbol.Centro %}selected{% endif %}>
-                            {{ centro.NombreCentro }}
+                        <option value="{{ centro['idcentro'] }}" {% if centro['idcentro'] == arbol['centro'] %}selected{% endif %}>
+                            {{ centro['nombrecentro'] }}
                         </option>
                         {% endfor %}
                     </select>
@@ -92,9 +92,9 @@
 
                 <div class="form-group">
                     <label for="imagen">Imagen del Árbol:</label>
-                    {% if arbol.Imagen %}
+                    {% if arbol['imagen'] %}
                     <div class="imagen-preview mb-2">
-                        <img src="{{ url_for('static', filename=arbol.Imagen) }}" alt="{{ arbol.NombreCientifico }}" style="max-width: 200px; max-height: 200px;">
+                        <img src="{{ url_for('static', filename=arbol['imagen']) }}" alt="{{ arbol['nombrecientifico'] }}" style="max-width: 200px; max-height: 200px;">
                         <p class="mt-1">Imagen actual</p>
                     </div>
                     {% endif %}
@@ -105,14 +105,14 @@
 
                 <div class="form-group">
                     <label for="descripcion">Descripción:</label>
-                    <textarea id="descripcion" name="descripcion" class="form-control" placeholder="Breve descripción del árbol">{{ arbol.Descripcion }}</textarea>
+                    <textarea id="descripcion" name="descripcion" class="form-control" placeholder="Breve descripción del árbol">{{ arbol['descripcion'] }}</textarea>
                 </div>
 
                 <div class="form-group">
                     <label for="estado">Estado:</label>
                     <select id="estado" name="estado" class="form-control" required>
-                        <option value="1" {% if arbol.Estado == 1 %}selected{% endif %}>Activo</option>
-                        <option value="2" {% if arbol.Estado == 2 %}selected{% endif %}>Inactivo</option>
+                        <option value="1" {% if arbol['estado'] == 1 %}selected{% endif %}>Activo</option>
+                        <option value="2" {% if arbol['estado'] == 2 %}selected{% endif %}>Inactivo</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary">

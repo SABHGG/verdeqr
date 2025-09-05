@@ -1070,7 +1070,7 @@ def arbol():
 
     # Obtener datos para el formulario
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cursor.execute('SELECT * FROM Especie WHERE Estado = 1')
     especies = cursor.fetchall()
     cursor.execute('SELECT * FROM TipoBosque')
@@ -1124,10 +1124,10 @@ def editar_arbol(id):
 
             # Obtener la imagen actual del árbol
             connection = get_db_connection()
-            cursor = connection.cursor()
+            cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
             cursor.execute('SELECT Imagen FROM Arbol WHERE IDArbol = %s', (id,))
             arbol_actual = cursor.fetchone()
-            imagen_actual = arbol_actual['Imagen'] if arbol_actual else None
+            imagen_actual = arbol_actual['imagen'] if arbol_actual else None
 
             # Procesar la imagen si se ha subido una nueva
             imagen_path = imagen_actual
@@ -1168,7 +1168,7 @@ def editar_arbol(id):
         return redirect(url_for('arbol'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cursor.execute('''
         SELECT a.*, e.NombreCientifico as EspecieNombreCientifico, e.NombreVulgar as EspecieNombreVulgar
         FROM Arbol a
@@ -1285,7 +1285,7 @@ def centro():
         return redirect(url_for('centro'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
     # Obtener centros con información de estado
     cursor.execute('''
@@ -1299,7 +1299,7 @@ def centro():
     # Obtener estados para el formulario
     cursor.execute('SELECT * FROM Estado')
     estados = cursor.fetchall()
-
+    
     cursor.close()
     connection.close()
     return render_template('centro.html', centros=centros, estados=estados)
@@ -1405,7 +1405,7 @@ def especie():
         return redirect(url_for('especie'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cursor.execute('''
         SELECT e.*, es.NombreEstado as EstadoNombre
         FROM Especie e
@@ -1450,7 +1450,7 @@ def editar_especie(id):
         return redirect(url_for('especie'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cursor.execute('SELECT * FROM Especie WHERE IDEspecie = %s', (id,))
     especie_data = cursor.fetchone()
 
@@ -1527,7 +1527,7 @@ def curiosidades():
         return redirect(url_for('iniciar_sesion'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         # Obtener especies para el formulario
         cursor.execute('SELECT * FROM Especie')
@@ -1770,13 +1770,12 @@ def uso_arbol():
         flash('Debes iniciar sesión para acceder a esta página', 'error')
         return redirect(url_for('iniciar_sesion'))
 
+    print(request.method == 'POST')
+
     if request.method == 'POST':
         connection = get_db_connection()
-        cursor = connection.cursor()
+        cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         try:
-            # Iniciar transacción
-            connection.begin()
-
             # Datos básicos del uso
             especie = request.form['especie']
             nombre = request.form['nombre']
@@ -1786,27 +1785,30 @@ def uso_arbol():
             # Verificar si la columna Categoria existe en la tabla UsoArbol
             cursor.execute('''
                 SELECT COUNT(*) AS column_exists
-                FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                  AND TABLE_NAME = 'UsoArbol'
-                  AND COLUMN_NAME = 'Categoria'
-            ''')
+                FROM information_schema.columns
+                WHERE table_name = 'usoarbol'
+                AND column_name = 'categoria'
+                AND table_schema = 'public';
+                            ''')
+            
             column_exists = cursor.fetchone()['column_exists'] > 0
+            print( "Verificando existencia de columna 'Categoria' en UsoArbol", column_exists)
 
             # Insertar en la tabla UsoArbol
             if column_exists:
                 cursor.execute('''
                     INSERT INTO UsoArbol (Especie, Nombre, Categoria, Estado)
-                    VALUES (%s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s) RETURNING IDUso
                 ''', (especie, nombre, categoria, estado))
             else:
                 cursor.execute('''
                     INSERT INTO UsoArbol (Especie, Nombre, Estado)
-                    VALUES (%s, %s, %s)
+                    VALUES (%s, %s, %s) RETURNING IDUso
                 ''', (especie, nombre, estado))
 
             # Obtener el ID del uso recién insertado
-            uso_id = cursor.lastrowid
+            uso_id = cursor.fetchone()['iduso']
+            print(f"Uso insertado con ID: {uso_id}")
 
             # Procesar campos específicos según la categoría
             if categoria == 'Maderable':
@@ -1962,7 +1964,7 @@ def uso_arbol():
         return redirect(url_for('uso_arbol'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         # Obtener especies para el formulario
         cursor.execute('SELECT * FROM Especie')
@@ -2035,16 +2037,16 @@ def editar_uso_arbol(id):
             categoria = request.form['categoria']
 
             connection = get_db_connection()
-            cursor = connection.cursor()
+            cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
             # Verificar si la columna Categoria existe en la tabla UsoArbol
             cursor.execute('''
                 SELECT COUNT(*) AS column_exists
-                FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                  AND TABLE_NAME = 'UsoArbol'
-                  AND COLUMN_NAME = 'Categoria'
-            ''')
+                FROM information_schema.columns
+                WHERE table_name = 'usoarbol'
+                AND column_name = 'categoria'
+                AND table_schema = 'public';
+                            ''')
             column_exists = cursor.fetchone()['column_exists'] > 0
 
             # Actualizar el uso de árbol
@@ -2163,7 +2165,7 @@ def editar_uso_arbol(id):
         return redirect(url_for('uso_arbol'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
     # Obtener especies para el formulario
     cursor.execute('SELECT * FROM Especie WHERE Estado = 1')
@@ -2205,7 +2207,7 @@ def editar_uso_arbol(id):
         WHERE u.IDUso = %s
     ''', (id,))
     uso_arbol = cursor.fetchone()
-
+    print(uso_arbol)
     # Obtener estados
     cursor.execute('SELECT * FROM Estado')
     estados = cursor.fetchall()
@@ -2229,6 +2231,8 @@ def editar_uso_arbol(id):
     cursor.execute('SELECT * FROM UsoOrnamental WHERE Uso = %s', (id,))
     datos_especificos['ornamental'] = cursor.fetchone()
 
+    print("Datos específicos obtenidos:", datos_especificos)
+    print(estados)
     cursor.close()
     connection.close()
 
@@ -2847,7 +2851,7 @@ def tipo_bosque():
         return redirect(url_for('tipo_bosque'))
 
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
     # Obtener tipos de bosque con información de estado
     cursor.execute('''
@@ -2857,7 +2861,7 @@ def tipo_bosque():
         ORDER BY tb.IDTipoBosque DESC
     ''')
     tipos = cursor.fetchall()
-
+    print(tipos)
     # Obtener estados para el formulario
     cursor.execute('SELECT * FROM Estado')
     estados = cursor.fetchall()
@@ -3208,7 +3212,7 @@ def qr():
 
     # Obtener la lista de árboles para el formulario
     connection = get_db_connection()
-    cursor = connection.cursor()
+    cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         # Consulta actualizada para obtener árboles con sus especies
         cursor.execute('''
@@ -3226,7 +3230,7 @@ def qr():
         arboles = cursor.fetchall()
         print(f"Se encontraron {len(arboles)} árboles para mostrar en el formulario")
         for arbol in arboles:
-            print(f"ID: {arbol['IDArbol']}, Nombre: {arbol['NombreCientifico']}")
+            print(f"ID: {arbol['idarbol']}, Nombre: {arbol['nombrecientifico']}")
     except Exception as e:
         print(f"Error al obtener la lista de árboles: {str(e)}")
         arboles = []
@@ -3422,7 +3426,7 @@ def qr():
         print("Obteniendo QRs guardados...")
         # Crear una nueva conexión para asegurarnos de que estamos obteniendo datos actualizados
         connection_qrs = get_db_connection()
-        cursor_qrs = connection_qrs.cursor()
+        cursor_qrs = connection_qrs.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
         # Consulta para obtener todos los QRs con información de estado
         cursor_qrs.execute('''
@@ -3445,7 +3449,7 @@ def qr():
         ''')
         qrs_guardados = cursor_qrs.fetchall()
         print(f"Se encontraron {len(qrs_guardados)} QRs guardados en la consulta GET")
-
+        print(qrs_guardados)
         # Cerrar la conexión específica para QRs
         cursor_qrs.close()
         connection_qrs.close()
@@ -3470,7 +3474,7 @@ def ver_qr(id):
 
     try:
         connection = get_db_connection()
-        cursor = connection.cursor()
+        cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
         # Obtener el QR y la información del árbol
         cursor.execute('''
@@ -3493,6 +3497,8 @@ def ver_qr(id):
         cursor.close()
         connection.close()
 
+        print("qr info",qr_info)
+
         if not qr_info:
             flash('Código QR no encontrado', 'error')
             return redirect(url_for('qr'))
@@ -3501,7 +3507,6 @@ def ver_qr(id):
         fecha_actual = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
 
         return render_template('ver_qr.html', qr_info=qr_info, fecha_actual=fecha_actual)
-
     except Exception as e:
         flash(f'Error al obtener el QR: {str(e)}', 'error')
         return redirect(url_for('qr'))
@@ -4048,8 +4053,6 @@ def eliminar_avatar():
             'message': f'Error al eliminar el avatar: {str(e)}'
         }), 500
 
-
-
 # Ruta para eliminar cuenta
 @app.route('/eliminar_cuenta', methods=['POST'])
 def eliminar_cuenta():
@@ -4088,7 +4091,7 @@ def ver_arbol(id):
     try:
         # Crear una nueva conexión para esta solicitud
         connection = get_db_connection()
-        cursor = connection.cursor()
+        cursor = connection.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
         # Consulta para obtener todos los datos necesarios del árbol
         # Primero, obtener los campos directamente de la tabla Arbol
@@ -4116,13 +4119,12 @@ def ver_arbol(id):
             AND tb.IDTipoBosque = %s
             AND c.IDCentro = %s
             AND est.IDEstado = %s
-        ''', (arbol_base['Especie'], arbol_base['TipoBosque'], arbol_base['Centro'], arbol_base['Estado']))
+        ''', (arbol_base['especie'], arbol_base['tipobosque'], arbol_base['centro'], arbol_base['estado']))
 
         # Los campos problemáticos están en arbol_base
 
         # Obtener los datos relacionados
         datos_relacionados = cursor.fetchone()
-
         # Combinar los datos base del árbol con los datos relacionados
         arbol = {}
 
@@ -4131,9 +4133,9 @@ def ver_arbol(id):
             arbol[campo] = valor
 
         # Asegurarse de que los campos problemáticos se copien correctamente
-        arbol['Descripcion'] = arbol_base.get('Descripcion')
-        arbol['Caracteristicas'] = arbol_base.get('Caracteristicas')
-        arbol['ServiciosEcosistemicos'] = arbol_base.get('ServiciosEcosistemicos')
+        arbol['descripcion'] = arbol_base.get('descripcion')
+        arbol['caracteristicas'] = arbol_base.get('caracteristicas')
+        arbol['serviciosecosistemicos'] = arbol_base.get('serviciosecosistemicos')
 
         # Luego, agregar los campos de las tablas relacionadas
         if datos_relacionados:
@@ -4143,43 +4145,43 @@ def ver_arbol(id):
         # Verificar y establecer valores predeterminados para los campos de texto
 
         # Forzar valores directamente en el HTML
-        descripcion_valor = arbol.get('Descripcion')
+        descripcion_valor = arbol.get('descripcion')
         if descripcion_valor is None or descripcion_valor == '':
             descripcion_valor = 'No hay descripción disponible para este árbol.'
 
-        caracteristicas_valor = arbol.get('Caracteristicas')
+        caracteristicas_valor = arbol.get('caracteristicas')
         if caracteristicas_valor is None or caracteristicas_valor == '':
             caracteristicas_valor = 'No hay características disponibles para este árbol.'
 
-        servicios_valor = arbol.get('ServiciosEcosistemicos')
+        servicios_valor = arbol.get('serviciosecosistemicos')
         if servicios_valor is None or servicios_valor == '':
             servicios_valor = 'No hay servicios ecosistémicos disponibles para este árbol.'
 
         # Crear HTML directo para estos campos
-        arbol['DescripcionHTML'] = f'<div class="text-full"><h6 class="text-center mb-3">Descripción</h6><p>{descripcion_valor}</p></div>'
-        arbol['CaracteristicasHTML'] = f'<div class="text-full"><h6 class="text-center mb-3">Características</h6><p>{caracteristicas_valor}</p></div>'
-        arbol['ServiciosHTML'] = f'<div class="text-full"><h6 class="text-center mb-3">Servicios Ecosistémicos</h6><p>{servicios_valor}</p></div>'
+        arbol['descripcionhtml'] = f'<div class="text-full"><h6 class="text-center mb-3">Descripción</h6><p>{descripcion_valor}</p></div>'
+        arbol['caracteristicashtml'] = f'<div class="text-full"><h6 class="text-center mb-3">Características</h6><p>{caracteristicas_valor}</p></div>'
+        arbol['servicioshtml'] = f'<div class="text-full"><h6 class="text-center mb-3">Servicios Ecosistémicos</h6><p>{servicios_valor}</p></div>'
 
         # Los valores ya están correctamente establecidos
 
         # Eliminar la consulta adicional a TipoBosque ya que tenemos los datos necesarios
 
         # Corregir la ruta de la imagen si existe
-        if arbol and arbol['Imagen']:
+        if arbol and arbol['imagen']:
             # Reemplazar barras invertidas por barras normales
-            arbol['Imagen'] = arbol['Imagen'].replace('\\', '/')
-            print(f"Imagen del árbol {id}: {arbol['Imagen']}")
+            arbol['imagen'] = arbol['imagen'].replace('\\', '/')
+            print(f"Imagen del árbol {id}: {arbol['imagen']}")
 
         # Obtener el número de árboles en el centro principal
-        if arbol and 'Centro' in arbol and arbol['Centro']:
-            cursor.execute('SELECT COUNT(*) as total FROM Arbol WHERE Centro = %s', (arbol['Centro'],))
+        if arbol and 'centro' in arbol and arbol['centro']:
+            cursor.execute('SELECT COUNT(*) as total FROM Arbol WHERE Centro = %s', (arbol['centro'],))
             centro_count = cursor.fetchone()
-            arbol['ArbolesEnCentro'] = centro_count['total'] if centro_count else 0
+            arbol['arbolesencentro'] = centro_count['total'] if centro_count else 0
         else:
-            arbol['ArbolesEnCentro'] = 0
+            arbol['arbolesencentro'] = 0
 
         # Obtener los usos del árbol
-        if arbol and 'Especie' in arbol and arbol['Especie']:
+        if arbol and 'especie' in arbol and arbol['especie']:
             # Obtener todos los usos para esta especie
             cursor.execute('''
                 SELECT
@@ -4188,155 +4190,155 @@ def ver_arbol(id):
                     ua.Nombre
                 FROM UsoArbol ua
                 WHERE ua.Especie = %s AND ua.Estado = 1
-            ''', (arbol['Especie'],))
+            ''', (arbol['especie'],))
             usos = cursor.fetchall()
-
+            print(usos)
             # Inicializar lista para almacenar los usos con sus detalles
             usos_detallados = []
 
             # Para cada uso, obtener los detalles específicos según su categoría
             for uso in usos:
                 uso_detalle = {
-                    'IDUso': uso['IDUso'],
-                    'Categoria': uso['Categoria'],
-                    'Nombre': uso['Nombre'],
-                    'Detalles': {}
+                    'iduso': uso['iduso'],
+                    'categoria': uso['categoria'],
+                    'nombre': uso['nombre'],
+                    'detalles': {}
                 }
 
                 # Determinar la tabla específica según la categoría
-                if uso['Categoria'] == 'Maderable':
+                if uso['categoria'] == 'Maderable':
                     cursor.execute('''
                         SELECT * FROM UsoMaderable WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Comestible':
+                elif uso['categoria'] == 'Comestible':
                     cursor.execute('''
                         SELECT * FROM UsoComestible WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Medicinal':
+                elif uso['categoria'] == 'Medicinal':
                     cursor.execute('''
                         SELECT * FROM UsoMedicinal WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Ornamental':
+                elif uso['categoria'] == 'Ornamental':
                     cursor.execute('''
                         SELECT * FROM UsoOrnamental WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Artesanal':
+                elif uso['categoria'] == 'Artesanal':
                     cursor.execute('''
                         SELECT * FROM UsoArtesanal WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Agroforestal':
+                elif uso['categoria'] == 'Agroforestal':
                     cursor.execute('''
                         SELECT * FROM UsoAgroforestal WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'RestauracionEcologica':
+                elif uso['categoria'] == 'RestauracionEcologica':
                     cursor.execute('''
                         SELECT * FROM UsoRestauracionEcologica WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'CulturalCeremonial':
+                elif uso['categoria'] == 'CulturalCeremonial':
                     cursor.execute('''
                         SELECT * FROM UsoCulturalCeremonial WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Melifero':
+                elif uso['categoria'] == 'Melifero':
                     cursor.execute('''
                         SELECT * FROM UsoMelifero WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'ProteccionAmbiental':
+                elif uso['categoria'] == 'ProteccionAmbiental':
                     cursor.execute('''
                         SELECT * FROM UsoProteccionAmbiental WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Tintoreo':
+                elif uso['categoria'] == 'Tintoreo':
                     cursor.execute('''
                         SELECT * FROM UsoTintoreo WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Oleaginoso':
+                elif uso['categoria'] == 'Oleaginoso':
                     cursor.execute('''
                         SELECT * FROM UsoOleaginoso WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
-                elif uso['Categoria'] == 'Biocombustible':
+                elif uso['categoria'] == 'Biocombustible':
                     cursor.execute('''
                         SELECT * FROM UsoBiocombustible WHERE Uso = %s AND Estado = 1
-                    ''', (uso['IDUso'],))
+                    ''', (uso['iduso'],))
                     detalle = cursor.fetchone()
                     if detalle:
-                        uso_detalle['Detalles'] = detalle
+                        uso_detalle['detalles'] = detalle
 
                 # Agregar el uso con sus detalles a la lista
                 usos_detallados.append(uso_detalle)
 
             # Asignar la lista de usos al árbol
-            arbol['Usos'] = usos_detallados
+            arbol['usos'] = usos_detallados
         else:
-            arbol['Usos'] = []
+            arbol['usos'] = []
 
         # Obtener las curiosidades del árbol
-        if arbol and 'Especie' in arbol and arbol['Especie']:
+        if arbol and 'especie' in arbol and arbol['especie']:
             cursor.execute('''
                 SELECT * FROM CuriosidadesArbol
                 WHERE Especie = %s AND Estado = 1
-            ''', (arbol['Especie'],))
+            ''', (arbol['especie'],))
             curiosidades = cursor.fetchall()
-            arbol['Curiosidades'] = curiosidades
+            arbol['curiosidades'] = curiosidades
         else:
-            arbol['Curiosidades'] = []
+            arbol['curiosidades'] = []
 
         # Obtener las interacciones ecológicas del árbol
-        if arbol and 'Especie' in arbol and arbol['Especie']:
+        if arbol and 'especie' in arbol and arbol['especie']:
             cursor.execute('''
                 SELECT * FROM InteraccionesEcologicas
                 WHERE Especie = %s AND Estado = 1
-            ''', (arbol['Especie'],))
+            ''', (arbol['especie'],))
             interacciones = cursor.fetchall()
-            arbol['Interacciones'] = interacciones
+            arbol['interacciones'] = interacciones
         else:
-            arbol['Interacciones'] = []
+            arbol['interacciones'] = []
 
         # Definir las coordenadas predeterminadas para los centros (solo se usarán si no hay datos en la BD)
         centros_coordenadas = {
@@ -4355,7 +4357,7 @@ def ver_arbol(id):
         }
 
         # Obtener el centro del árbol y sus coordenadas
-        centro_id = arbol.get('Centro') if 'Centro' in arbol else None
+        centro_id = arbol.get('centro') if 'centro' in arbol else None
 
         # Obtener información actualizada del centro desde la base de datos
         cursor.execute('SELECT * FROM Centro WHERE IDCentro = %s', (centro_id,))
@@ -4384,13 +4386,13 @@ def ver_arbol(id):
             }))
 
             # Usar siempre la dirección de la base de datos
-            direccion = centro_db['Direccion'] if centro_db['Direccion'] else 'Dirección no disponible'
+            direccion = centro_db['direccion'] if centro_db['direccion'] else 'Dirección no disponible'
 
             # Generar siglas del centro
-            siglas_centro = ''.join([c[0] for c in centro_db['NombreCentro'].split() if c[0].isupper()])
+            siglas_centro = ''.join([c[0] for c in centro_db['nombrecentro'].split() if c[0].isupper()])
 
-            arbol['CentroInfo'] = {
-                'nombre': centro_db['NombreCentro'],  # Usar siempre el nombre de la base de datos
+            arbol['centroinfo'] = {
+                'nombre': centro_db['nombrecentro'],  # Usar siempre el nombre de la base de datos
                 'siglas': siglas_centro,  # Agregar siglas
                 'lat': coordenadas['lat'],  # Usar coordenadas precisas
                 'lng': coordenadas['lng'],
@@ -4398,7 +4400,7 @@ def ver_arbol(id):
             }
 
             # Imprimir información para depuración
-            print(f"Centro desde BD: {centro_db['NombreCentro']}")
+            print(f"Centro desde BD: {centro_db['nombrecentro']}")
             print(f"Dirección usada: {direccion}")
             print(f"Coordenadas: {coordenadas['lat']}, {coordenadas['lng']}")
         else:
@@ -4416,50 +4418,56 @@ def ver_arbol(id):
         centros = cursor.fetchall()
 
         # Inicializar un diccionario para almacenar los conteos
-        arbol['CentrosArboles'] = {}
+        arbol['centrosarboles'] = {}
 
         # Para cada centro, contar los árboles
         for centro in centros:
-            centro_id = centro['IDCentro']
-            centro_nombre = centro['NombreCentro']
+            centro_id = centro['idcentro']
+            centro_nombre = centro['nombrecentro']
 
             cursor.execute('SELECT COUNT(*) as total FROM Arbol WHERE Centro = %s', (centro_id,))
             count = cursor.fetchone()
             total = count['total'] if count else 0
 
             # Guardar el conteo en el diccionario
-            arbol['CentrosArboles'][centro_id] = {
+            arbol['centrosarboles'][centro_id] = {
                 'nombre': centro_nombre,
                 'total': total,
                 'siglas': ''.join([c[0] for c in centro_nombre.split() if c[0].isupper()])
             }
-
             # Mantener compatibilidad con el código existente
             if centro_id == 2:  # CBC (ID 2)
-                arbol['ArbolesEnCBC'] = total
+                arbol['arbolesencbc'] = total
             elif centro_id == 1:  # CIGEC (ID 1)
-                arbol['ArbolesEnCIGEC'] = total
+                arbol['arbolesencigec'] = total
 
         # Obtener el código QR asociado al árbol si existe
         try:
             cursor.execute('SELECT * FROM CodigoQR WHERE Arbol = %s AND Estado = 1', (id,))
             qr_info = cursor.fetchone()
             if qr_info:
-                print(f"QR encontrado para el árbol {id}: {qr_info['IDQR']}")
-                arbol['QR'] = qr_info['Imagen']
+                print(f"QR encontrado para el árbol {id}: {qr_info['idqr']}")
+                arbol['qr'] = qr_info['imagen']
             else:
                 print(f"No se encontró QR activo para el árbol {id}")
-                arbol['QR'] = None
+                arbol['qr'] = None
         except Exception as qr_error:
             print(f"Error al buscar QR para el árbol {id}: {str(qr_error)}")
-            arbol['QR'] = None
+            arbol['qr'] = None
 
         # Obtener las medidas del árbol (si la tabla existe)
         medidas = []
         try:
             # Verificar si la tabla MedidasArbol existe
-            cursor.execute("SHOW TABLES LIKE 'MedidasArbol'")
-            if cursor.fetchone():
+            cursor.execute("""
+                SELECT EXISTS (
+                    SELECT FROM information_schema.tables 
+                    WHERE table_schema = 'public'
+                    AND table_name = 'medidasarbol'
+                )
+            """)
+            tabla_existe = cursor.fetchone()['exists']
+            if tabla_existe:
                 cursor.execute('''
                     SELECT *
                     FROM MedidasArbol
@@ -4469,7 +4477,7 @@ def ver_arbol(id):
                 medidas = cursor.fetchall()
                 print(f"Se encontraron {len(medidas)} medidas para el árbol {id}")
             else:
-                print(f"La tabla MedidasArbol no existe en la base de datos")
+                print("La tabla MedidasArbol no existe en la base de datos")
         except Exception as medidas_error:
             print(f"Error al buscar medidas para el árbol {id}: {str(medidas_error)}")
 
@@ -4480,35 +4488,31 @@ def ver_arbol(id):
 
         cursor.close()
         connection.close()
-
+        print(arbol)
         # Ya verificamos si el árbol existe anteriormente
-
         # Imprimir los valores finales para depuración
         print("\n==== VALORES FINALES ANTES DE RENDERIZAR ====\n")
-        print(f"Descripcion: {arbol.get('Descripcion', 'NO EXISTE')}")
-        print(f"Caracteristicas: {arbol.get('Caracteristicas', 'NO EXISTE')}")
-        print(f"ServiciosEcosistemicos: {arbol.get('ServiciosEcosistemicos', 'NO EXISTE')}")
+        print(f"Descripcion: {arbol.get('descripcion', 'NO EXISTE')}")
+        print(f"Caracteristicas: {arbol.get('caracteristicas', 'NO EXISTE')}")
+        print(f"ServiciosEcosistemicos: {arbol.get('serviciosecosistemicos', 'NO EXISTE')}")
 
         # Verificar una última vez que los campos tengan valores válidos
-        if arbol.get('Descripcion') is None or arbol.get('Descripcion') == '':
-            arbol['Descripcion'] = 'No hay descripción disponible para este árbol.'
+        if arbol.get('descripcion') is None or arbol.get('descripcion') == '':
+            arbol['descripcion'] = 'No hay descripción disponible para este árbol.'
             print("Forzando valor predeterminado para Descripcion en la verificación final")
 
-        if arbol.get('Caracteristicas') is None or arbol.get('Caracteristicas') == '':
+        if arbol.get('caracteristicas') is None or arbol.get('caracteristicas') == '':
             arbol['Caracteristicas'] = 'No hay características disponibles para este árbol.'
             print("Forzando valor predeterminado para Caracteristicas en la verificación final")
 
-        if arbol.get('ServiciosEcosistemicos') is None or arbol.get('ServiciosEcosistemicos') == '':
-            arbol['ServiciosEcosistemicos'] = 'No hay servicios ecosistémicos disponibles para este árbol.'
+        if arbol.get('serviciosecosistemicos') is None or arbol.get('serviciosecosistemicos') == '':
+            arbol['serviciosecosistemicos'] = 'No hay servicios ecosistémicos disponibles para este árbol.'
             print("Forzando valor predeterminado para ServiciosEcosistemicos en la verificación final")
 
         return render_template('ver_arbol.html', arbol=arbol, medidas=medidas)
     except Exception as e:
         flash(f'Error al cargar el árbol: {str(e)}', 'error')
         return redirect(url_for('principal'))
-
-
-
 
 
 # Ruta para editar usuario

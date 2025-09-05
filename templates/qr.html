@@ -93,7 +93,7 @@
                     <label for="arbol_id">Seleccionar Árbol:</label>
                     <select id="arbol_id" name="arbol_id" class="form-control" required>
                         {% for arbol in arboles %}
-                        <option value="{{ arbol.IDArbol }}">{{ arbol.NombreCientifico }} ({{ arbol.NombreVulgar }}) - {{ arbol.NombreCentro }}</option>
+                        <option value="{{ arbol['idarbol'] }}">{{ arbol['nombrecientifico'] }} ({{ arbol['nombrevulgar'] }}) - {{ arbol['nombrecentro'] }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -111,9 +111,9 @@
             <div class="qr-container">
                 <img src="data:image/png;base64,{{ qr_data }}" alt="Código QR" class="qr-image">
                 <div class="qr-info">
-                    <p><strong>Árbol:</strong> {{ arbol_seleccionado.NombreCientifico }} ({{ arbol_seleccionado.NombreVulgar }})</p>
-                    <p><strong>Centro:</strong> {{ arbol_seleccionado.NombreCentro }}</p>
-                    <a href="data:image/png;base64,{{ qr_data }}" download="qr_arbol_{{ arbol_seleccionado.IDArbol }}.png" class="btn btn-primary">
+                    <p><strong>Árbol:</strong> {{ arbol_seleccionado['nombrecientifico'] }} ({{ arbol_seleccionado['nombrevulgar'] }})</p>
+                    <p><strong>Centro:</strong> {{ arbol_seleccionado['nombrecentro'] }}</p>
+                    <a href="data:image/png;base64,{{ qr_data }}" download="qr_arbol_{{ arbol_seleccionado['idarbol'] }}.png" class="btn btn-primary">
                         <i class="fas fa-download"></i> Descargar QR
                     </a>
                 </div>
@@ -138,23 +138,23 @@
                     </thead>
                     <tbody>
                         {% for qr in qrs_guardados %}
-                        <tr data-arbol-id="{{ qr.Arbol }}" {% if qr.Estado == 2 %}class="inactive-qr" style="opacity: 0.5;"{% endif %}>
-                            <td>{{ qr.IDQR }}</td>
-                            <td>{{ qr.Arbol }}</td>
-                            <td>{{ qr.NombreCientifico }} {% if qr.NombreVulgar %}({{ qr.NombreVulgar }}){% endif %}</td>
+                        <tr data-arbol-id="{{ qr['arbol'] }}" {% if qr['estado'] == 2 %}class="inactive-qr" style="opacity: 0.5;"{% endif %}>
+                            <td>{{ qr['idqr'] }}</td>
+                            <td>{{ qr['arbol'] }}</td>
+                            <td>{{ qr['nombrecientifico'] }} {% if qr['nombrevulgar'] %}({{ qr['nombrevulgar'] }}){% endif %}</td>
                             <td>
-                                <span class="badge {% if qr.Estado == 1 %}badge-success{% else %}badge-danger{% endif %}">
-                                    {{ qr.EstadoNombre }}
+                                <span class="badge {% if qr['estado'] == 1 %}badge-success{% else %}badge-danger{% endif %}">
+                                    {{ qr['estadonombre'] }}
                                 </span>
                             </td>
                             <td>
-                                <a href="{{ url_for('ver_qr', id=qr.IDQR) }}" class="btn btn-sm btn-info">
+                                <a href="{{ url_for('ver_qr', id=qr['idqr']) }}" class="btn btn-sm btn-info">
                                     <i class="fas fa-eye"></i> Ver QR
                                 </a>
-                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ qr.IDQR }}, '{{ qr.NombreCientifico }}')">
+                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ qr['idqr'] }}, '{{ qr['nombrecientifico'] }}')">
                                     <i class="fas fa-trash"></i> Eliminar
                                 </button>
-                                <form id="delete-form-{{ qr.IDQR }}" action="{{ url_for('eliminar_qr', id=qr.IDQR) }}" method="POST" style="display: none;"></form>
+                                <form id="delete-form-{{ qr['idqr']}}" action="{{ url_for('eliminar_qr', id=qr['idqr']) }}" method="POST" style="display: none;"></form>
                             </td>
                         </tr>
                         {% endfor %}
